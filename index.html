@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Konfigurator PC & Sklep</title>
+    
+    <!-- Skrypt EmailJS SDK -->
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+    
+    <style>
+        :root {
+            --primary: #1e293b;
+            --accent: #2563eb;
+            --success: #10b981;
+            --danger: #ef4444;
+            --bg: #f1f5f9;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: #334155;
+            padding: 40px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .shop-container {
+            width: 100%;
+            max-width: 750px;
+            background-color: #ffffff;
+            padding: 35px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+        }
+
+        h1 {
+            color: var(--primary);
+            margin-bottom: 25px;
+            border-bottom: 3px solid var(--primary);
+            padding-bottom: 10px;
+            font-size: 1.8rem;
+        }
+
+        .select-group {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 1rem;
+            background-color: #fff;
+            margin-bottom: 15px;
+            color: #334155;
+            outline: none;
+        }
+
+        .select-group:focus {
+            border-color: var(--accent);
+        }
+
+        .input-field {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 1rem;
+            margin-bottom: 15px;
+        }
+
+        .cart-summary {
+            background-color: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 25px 0;
+        }
+
+        .price-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .status-alert {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            text-align: center;
+            font-weight: 600;
+            display: none;
+            width: 100%;
+            max-width: 750px;
+        }
+
+        .btn-order {
+            width: 100%;
+            padding: 15px;
+            background-color: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .btn-order:hover { background-color: #1d4ed8; }
+        .btn-order:disabled { background-color: #94a3b8; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+    <!-- Powiadomienie o statusie (sukces / błąd) -->
+    <div id="alert-box" class="status-alert"></div>
+
+    <div class="shop-container">
+        <h1>Krok 1: Skonfiguruj swój komputer</h1>
+
+        <!-- Wybór Procesora -->
+        <label style="font-weight: 600;">Wybierz Procesor (CPU):</label>
+        <select class="select-group" id="select-cpu" onchange="calculateTotal()">
+            <option value="0">-- Wybierz opcję --</option>
+            <option value="850">Intel Core i5 / AMD Ryzen 5 (+850,00 zł)</option>
+            <option value="1400">Intel Core i7 / AMD Ryzen 7 (+1 400,00 zł)</option>
+            <option value="2100">Intel Core i9 / AMD Ryzen 9 (+2 100,00 zł)</option>
+        </select>
+
+        <!-- Wybór Grafiki -->
+        <label style="font-weight: 600;">Wybierz Kartę Graficzną (GPU):</label>
+        <select class="select-group" id="select-gpu" onchange="calculateTotal()">
+            <option value="0">-- Wybierz opcję --</option>
+            <option value="1200">RTX 4060 / RX 7600 (+1 200,00 zł)</option>
+            <option value="2600">RTX 4070 Super / RX 7800 XT (+2 600,00 zł)</option>
+            <option value="4500">RTX 4080 Super (+4 500,00 zł)</option>
+        </select>
+
+        <!-- Wybór RAM -->
+        <label style="font-weight: 600;">Wybierz Pamięć RAM:</label>
+        <select class="select-group" id="select-ram" onchange="calculateTotal()">
+            <option value="0">-- Wybierz opcję --</option>
+            <option value="250">16GB DDR5 (+250,00 zł)</option>
+            <option value="480">32GB DDR5 (+480,00 zł)</option>
+            <option value="900">64GB DDR5 (+900,00 zł)</option>
+        </select>
+
+        <h1>Krok 2: Dane do faktury i wysyłki</h1>
+        
+        <label style="font-weight: 600;">Imię i Nazwisko / Nazwa firmy:</label>
+        <input type="text" class="input-field" id="buyer-name" value="Jan Kowalski">
+
+        <label style="font-weight: 600;">Twój adres e-mail (na ten adres wyślemy fakturę):</label>
+        <input type="email" class="input-field" id="buyer-email" placeholder="np. kowalski@example.com" required>
+
+        <!-- Podsumowanie koszyka na żywo -->
+        <div class="cart-summary">
+            <div class="price-row">
+                <span>Suma do zapłaty:</span>
+                <span id="total-price">0,00 zł</span>
+            </div>
+            <div style="margin-top: 10px; font-size: 0.85rem; color: #64748b;">
+                * Podana kwota jest wartością brutto zawierającą podatek VAT.
+            </div>
+        </div>
+
+        <button class="btn-order" id="btn-submit" onclick="submitOrder()">Zamawiam i płacę (Wyślij fakturę)</button>
+    </div>
+
+    <script type="text/javascript">
+        // Twoje zweryfikowane klucze EmailJS połączone z kontem
+        const CONFIG_PUBLIC_KEY = "zv8fY-qQ0ILw_YyBahuB5";  
+        const CONFIG_SERVICE_ID = "service_anoo36r";
+        const CONFIG_TEMPLATE_ID = "template_gscvujp";
+
+        let generatedInvoiceNumber = "";
+        let generatedDeadline = "";
+        let currentTotal = 0;
+
+        function formatDate(date) {
+            const d = String(date.getDate()).padStart(2, '0');
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const y = date.getFullYear();
+            return `${d}.${m}.${y}`;
+        }
+
+        window.onload = function() {
+            // Generowanie unikalnego numeru faktury
+            const randomDigits = Math.floor(100000 + Math.random() * 900000);
+            generatedInvoiceNumber = `FV/2026/05/${randomDigits}`;
+
+            // Kalkulacja terminu płatności (+14 dni)
+            const today = new Date(2026, 4, 23);
+            const deadlineDate = new Date(today);
+            deadlineDate.setDate(today.getDate() + 14);
+            generatedDeadline = formatDate(deadlineDate);
+
+            // Inicjalizacja biblioteki EmailJS
+            emailjs.init({ publicKey: CONFIG_PUBLIC_KEY });
+        };
+
+        function calculateTotal() {
+            const cpuPrice = parseFloat(document.getElementById('select-cpu').value) || 0;
+            const gpuPrice = parseFloat(document.getElementById('select-gpu').value) || 0;
+            const ramPrice = parseFloat(document.getElementById('select-ram').value) || 0;
+
+            // Bazowy koszt zestawu (płyta, obudowa, zasilacz) doliczany przy konfiguracji
+            const basePrice = (cpuPrice > 0 || gpuPrice > 0 || ramPrice > 0) ? 1200 : 0;
+            currentTotal = basePrice + cpuPrice + gpuPrice + ramPrice;
+
+            document.getElementById('total-price').innerText = currentTotal.toLocaleString('pl-PL', { minimumFractionDigits: 2 }) + " zł";
+        }
+
+        function submitOrder() {
+            if (currentTotal === 0) {
+                alert("Twój koszyk jest pusty! Wybierz chociaż jeden podzespół.");
+                return;
+            }
+
+            const emailInput = document.getElementById('buyer-email').value.trim();
+            if (!emailInput) {
+                alert("Proszę podać adres e-mail do wysyłki faktury!");
+                return;
+            }
+
+            const orderBtn = document.getElementById('btn-submit');
+            const alertBox = document.getElementById('alert-box');
+            const buyerInput = document.getElementById('buyer-name').value;
+
+            const payload = {
+                numer_faktury: generatedInvoiceNumber,
+                nabywca: buyerInput ? buyerInput : "Klient detaliczny",
+                kwota: currentTotal.toLocaleString('pl-PL', { minimumFractionDigits: 2 }) + " zł",
+                termin: generatedDeadline,
+                email_odbiorcy: emailInput 
+            };
+
+            orderBtn.disabled = true;
+            orderBtn.innerText = "Przetwarzanie zamówienia...";
+            alertBox.style.display = 'none'; 
+
+            emailjs.send(CONFIG_SERVICE_ID, CONFIG_TEMPLATE_ID, payload)
+                .then(function(res) {
+                    alertBox.style.display = 'block';
+                    alertBox.style.backgroundColor = '#d1fae5';
+                    alertBox.style.color = 'var(--success)';
+                    alertBox.style.border = '1px solid var(--success)';
+                    alertBox.innerText = "🎉 Dziękujemy! Zamówienie zostało złożone, a faktura wysłana na adres: " + emailInput;
+                    orderBtn.innerText = "Zamówienie złożone";
+                })
+                .catch(function(err) {
+                    // W przypadku problemów, przycisk natychmiast wraca do normy i pokazuje błąd
+                    alertBox.style.display = 'block';
+                    alertBox.style.backgroundColor = '#fee2e2';
+                    alertBox.style.color = 'var(--danger)';
+                    alertBox.style.border = '1px solid var(--danger)';
+                    
+                    const errorMsg = err.text || JSON.stringify(err);
+                    alertBox.innerText = "⚠️ Błąd EmailJS: " + errorMsg;
+                    
+                    orderBtn.disabled = false;
+                    orderBtn.innerText = "Zamawiam i płacę (Wyślij fakturę)";
+                });
+        }
+    </script>
+</body>
+</html>
